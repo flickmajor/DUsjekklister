@@ -458,27 +458,3 @@
     ]
   }
 ]
-```[cite: 1]
-
----
-
-### 3. Slik gjør du det på GitHub (og får en nettadresse)
-
-1. **Opprett et repository på GitHub:**
-   * Logg inn på GitHub, klikk på **`+`** øverst til høyre og velg **New repository**.
-   * Gi det et navn (f.eks. `sjekklister`), velg synlighet etter organisasjonens regler, og klikk **Create repository**.
-2. **Last opp begge filene i rotmappen:**
-   * Gå til **Code**-fanen i det nye repositoryet, klikk **Add file** → **Upload files**.
-   * Velg både `index.html` og `checklists.json` fra PC-en din (de må ligge i rotmappen, ikke i en undermappe, slik at `index.html` finner `./checklists.json`).
-   * Klikk **Commit changes**.
-3. **Skru på GitHub Pages:**
-   * Gå til **Settings** i repositoryet og klikk **Pages** i menyen til venstre.
-   * Under **Build and deployment** → **Source**, velg **Deploy from a branch**.
-   * Velg grenen din (vanligvis `main`) og mappen `/ (root)`, og klikk **Save**.
-4. **Test på mobil og nettbrett:**
-   * Vent 1–3 minutter til publiseringen er ferdig, og åpne adressen du får opp (`https://<brukernavn>.github.io/<repo-navn>/`) i nettleseren på telefon eller iPad.
-   * Trykk **Del / Legg til på Hjem-skjerm** (iOS/Android) hvis du vil ha den som en snarvei på hjemskjermen.
-5. **Når du skal oppdatere sjekklister senere:**
-   * Rediger eller last opp en ny `checklists.json` i repositoryet og trykk **Commit changes**. GitHub Pages oppdaterer siden automatisk, og du beholder full historikk over endringene.
-
-*(Merk: Standard GitHub Pages er åpent tilgjengelig på URL-en som publiseres, så sjekk med organisasjonen din om sjekklistene kan ligge på GitHub Pages eller om dere heller bør bruke et lukket/internt webhotell som Domeneshop.)*
