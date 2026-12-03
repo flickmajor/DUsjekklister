@@ -39,7 +39,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
-      padding-bottom: 110px;
+      padding-bottom: 112px;
     }
 
     .app-shell {
@@ -354,18 +354,18 @@
       max-width: 780px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 1fr 1.2fr 1.2fr;
-      gap: 10px;
+      grid-template-columns: 0.95fr 1.05fr 1.25fr;
+      gap: 8px;
     }
 
     .btn {
       min-height: 48px;
-      padding: 10px 12px;
+      padding: 10px 10px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -455,13 +455,15 @@
     <div class="bottom-inner">
       <button type="button" class="btn" id="resetBtn">Nullstill</button>
       <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
-      <button type="button" class="btn btn-primary" id="copyBtn">Kopier status</button>
+      <button type="button" class="btn btn-primary" id="emailBtn">Send e-post</button>
     </div>
   </footer>
 
   <div class="toast" id="toast"></div>
 
   <script>
+    const MAIL_RECIPIENT = "dummy@hvl.no";
+
     const FALLBACK_CHECKLISTS = [
       {
         id: "chk-01",
@@ -516,7 +518,7 @@
     const itemsList = document.getElementById("itemsList");
     const resetBtn = document.getElementById("resetBtn");
     const signoffBtn = document.getElementById("signoffBtn");
-    const copyBtn = document.getElementById("copyBtn");
+    const emailBtn = document.getElementById("emailBtn");
     const toastEl = document.getElementById("toast");
 
     function showToast(msg) {
@@ -774,39 +776,50 @@
       showToast("Sjekkliste kvittert");
     });
 
-    copyBtn.addEventListener("click", async () => {
+    emailBtn.addEventListener("click", () => {
       const chk = getActiveChecklist();
       if (!chk) return;
-      const checkedSet = new Set(getCheckedIndices(chk));
-      const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
+      const total = chk.items.length;
+      const checkedSet = new Set(getCheckedIndices(chk).filter((i) => i >= 0 && i < total));
+      const done = checkedSet.size;
+      const isComplete = total > 0 && done === total;
       const signoff = state.signoffs[chk.id];
+      const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
 
-      const lines = [
-        `${chk.title}`,
-        `Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"}`,
-        `Tidspunkt: ${nowStr} (${checkedSet.size}/${chk.items.length} utført)`
-      ];
-      if (signoff) {
-        lines.push(`Kvittert: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`);
-      }
-      lines.push("");
+      const statusLabel = isComplete ? (signoff ? "KVITTERT" : "FULLFØRT") : "IKKE FULLFØRT";
+      const subject = `Sjekkliste: ${chk.title} (${statusLabel})`;
+
+      const uncheckedItems = [];
       chk.items.forEach((txt, i) => {
-        lines.push(`${checkedSet.has(i) ? "[x]" : "[ ]"} ${i + 1}. ${txt}`);
+        if (!checkedSet.has(i)) {
+          uncheckedItems.push(`- Punkt ${i + 1}: ${txt}`);
+        }
       });
 
-      const text = lines.join("\n");
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast("Status kopiert til utklippstavle");
-      } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        showToast("Status kopiert");
+      const bodyLines = [
+        `Sjekkliste: ${chk.title}`,
+        `Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"}`,
+        `Status: ${done}/${total} utført (${statusLabel})`,
+        `Tidspunkt: ${nowStr}`
+      ];
+
+      if (signoff && isComplete) {
+        bodyLines.push(`Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
       }
+
+      if (uncheckedItems.length > 0) {
+        bodyLines.push("");
+        bodyLines.push("Ikke utførte punkter:");
+        bodyLines.push(...uncheckedItems);
+      }
+
+      const mailtoUrl =
+        `mailto:${encodeURIComponent(MAIL_RECIPIENT)}` +
+        `?subject=${encodeURIComponent(subject)}` +
+        `&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+
+      window.location.href = mailtoUrl;
+      showToast("Åpner e-postklient…");
     });
 
     loadState();
