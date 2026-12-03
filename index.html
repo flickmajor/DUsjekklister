@@ -495,12 +495,14 @@
 
     const STATE_KEY = "kiss_dive_checklist_state_v1";
     const CACHE_KEY = "kiss_dive_checklists_cache_v1";
+    const LAST_SIGNER_KEY = "kiss_dive_last_signer_v1";
 
     let checklists = [];
     let filteredChecklists = [];
     let activeId = null;
     let focusIndex = null;
     let state = { checked: {}, signoffs: {} };
+    let lastSigner = "";
 
     const appHeader = document.getElementById("appHeader");
     const searchInput = document.getElementById("searchInput");
@@ -539,11 +541,25 @@
           };
         }
       } catch (_) {}
+
+      try {
+        const savedSigner = localStorage.getItem(LAST_SIGNER_KEY);
+        if (typeof savedSigner === "string") {
+          lastSigner = savedSigner.trim();
+        }
+      } catch (_) {}
     }
 
     function saveState() {
       try {
         localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function saveLastSigner(signer) {
+      lastSigner = (signer || "").trim();
+      try {
+        localStorage.setItem(LAST_SIGNER_KEY, lastSigner);
       } catch (_) {}
     }
 
@@ -768,9 +784,14 @@
     signoffBtn.addEventListener("click", () => {
       const chk = getActiveChecklist();
       if (!chk) return;
-      const initials = window.prompt("Initialer / navn for kvittering (valgfritt):", state.signoffs[chk.id]?.by || "") ?? "";
+      const defaultSigner = state.signoffs[chk.id]?.by || lastSigner || "";
+      const initials = window.prompt("Initialer / navn for kvittering (valgfritt):", defaultSigner) ?? "";
+      const trimmedSigner = initials.trim();
+      if (trimmedSigner) {
+        saveLastSigner(trimmedSigner);
+      }
       const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
-      state.signoffs[chk.id] = { by: initials.trim(), time: nowStr };
+      state.signoffs[chk.id] = { by: trimmedSigner, time: nowStr };
       saveState();
       render();
       showToast("Sjekkliste kvittert");
