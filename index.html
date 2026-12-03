@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Sjekklister – Felt &amp; Dykking</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --surface-subtle: #eef2f6;
+      --text: #141b24;
+      --text-muted: #556273;
+      --border: #d7dfe8;
+      --accent: #0f5298;
+      --accent-soft: #e6eff8;
+      --success: #157347;
+      --success-soft: #e6f4ec;
+      --warning-soft: #fff6e5;
+      --warning-text: #8a5300;
+      --radius: 14px;
+      --tap-min: 52px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 96px;
+    }
+
+    .app-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header.app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .status-pill.ready {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      font-size: 0.98rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .search-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .preset-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+
+    .preset-tab {
+      flex: 0 0 auto;
+      min-height: 42px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      max-width: 280px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preset-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .tab-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9aa6b5;
+      flex-shrink: 0;
+    }
+
+    .preset-tab.active .tab-dot {
+      background: #ffffff;
+    }
+
+    .preset-tab.complete:not(.active) .tab-dot {
+      background: var(--success);
+    }
+
+    main.content {
+      padding: 16px;
+      flex: 1;
+    }
+
+    .notice-banner {
+      background: var(--warning-soft);
+      color: var(--warning-text);
+      border: 1px solid #f0d399;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .notice-banner.visible {
+      display: block;
+    }
+
+    .checklist-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .checklist-title {
+      margin: 0 0 8px 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .meta-badge {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+    }
+
+    .progress-wrap {
+      margin-top: 6px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      height: 12px;
+      background: var(--surface-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .progress-fill.done {
+      background: var(--success);
+    }
+
+    .signoff-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--success-soft);
+      border: 1px solid #b7e1c8;
+      color: var(--success);
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .signoff-box.visible {
+      display: block;
+    }
+
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-row {
+      width: 100%;
+      min-height: var(--tap-min);
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 1rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .check-row:active {
+      transform: scale(0.995);
+    }
+
+    .check-row.checked {
+      background: #f4fbf7;
+      border-color: #b7e1c8;
+    }
+
+    .checkbox-box {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      border-radius: 8px;
+      border: 2px solid #8c9bae;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .check-row.checked .checkbox-box {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .item-body {
+      flex: 1;
+    }
+
+    .item-num {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .item-text {
+      font-size: 1rem;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .check-row.checked .item-text {
+      color: #355242;
+    }
+
+    footer.bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .bottom-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1.2fr;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #ffffff;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      background: #141b24;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1 class="brand-title">Sjekklister</h1>
+          <div class="brand-sub" id="countInfo">Laster sjekklister…</div>
+        </div>
+        <div class="status-pill" id="sourceBadge">checklists.json</div>
+      </div>
+      <input
+        type="search"
+        id="searchInput"
+        class="search-input"
+        placeholder="Søk i sjekklister (nummer, tittel eller dok.nr.)…"
+        autocomplete="off"
+      />
+      <div class="preset-tabs" id="presetTabs" role="tablist" aria-label="Velg sjekkliste"></div>
+    </header>
+
+    <main class="content">
+      <div class="notice-banner" id="noticeBanner"></div>
+
+      <section class="checklist-card" id="checklistHeaderCard">
+        <h2 class="checklist-title" id="checklistTitle">Laster…</h2>
+        <div class="meta-row" id="checklistMeta"></div>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="progressText">0 av 0 utført</span>
+            <span id="progressPct">0 %</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+        <div class="signoff-box" id="signoffBox"></div>
+      </section>
+
+      <section class="items-list" id="itemsList" aria-label="Sjekkpunkter"></section>
+    </main>
+  </div>
+
+  <footer class="bottom-bar">
+    <div class="bottom-inner">
+      <button type="button" class="btn" id="resetBtn">Nullstill</button>
+      <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
+      <button type="button" class="btn btn-primary" id="copyBtn">Kopier status</button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const FALLBACK_CHECKLISTS = [
+      {
+        id: "chk-01",
+        title: "01 Kontroll av hjelmdykkerutstyr før dykking",
+        docNumber: "732",
+        version: "1.4",
+        revised: "Peter Torheim (31.08.17, revidert 05.02.26)",
+        items: [
+          "Tetthetskontroller dykkerslangen til 6 bar. Sjekk slangen for lekkasje og skader",
+          "Sjekk nikkeventilen og innvendig \"tallerken\". Skru ventilen i helt åpen stilling",
+          "Sjekk tilbakeslagsventilen i innløpsventil",
+          "Blås igjennom dykkerslangen og sjekk at pakninger er på plass, før slangen kobles til innløpsventilen på dykkerhjelmen",
+          "Sjekk at spyttekran fungerer",
+          "Sjekk lærpakningen på frontglass",
+          "Sjekk lærpakningen på brystplate",
+          "Sjekk at sikringsknast bak på dykkerhjelm fungerer",
+          "Sjekk telefonbend for skader",
+          "Sjekk at kommunikasjon fungerer",
+          "Sjekk blylodd og loddfester",
+          "Sjekk dykkerbelte med D-ringer og kniv",
+          "Sjekk skrittreim",
+          "Sjekk dykkerstøvler og lisser",
+          "Sjekk dykkerdraktens mansjetter og gummikrage",
+          "Sjekk at hjelm - brystplate og skinner hører sammen (serienr.)",
+          "Kvittere i operasjonsloggbok"
+        ]
+      }
+    ];
+
+    const STATE_KEY = "kiss_dive_checklist_state_v1";
+    const CACHE_KEY = "kiss_dive_checklists_cache_v1";
+
+    let checklists = [];
+    let filteredChecklists = [];
+    let activeId = null;
+    let state = { checked: {}, signoffs: {} };
+
+    const searchInput = document.getElementById("searchInput");
+    const presetTabs = document.getElementById("presetTabs");
+    const countInfo = document.getElementById("countInfo");
+    const sourceBadge = document.getElementById("sourceBadge");
+    const noticeBanner = document.getElementById("noticeBanner");
+    const checklistTitle = document.getElementById("checklistTitle");
+    const checklistMeta = document.getElementById("checklistMeta");
+    const progressText = document.getElementById("progressText");
+    const progressPct = document.getElementById("progressPct");
+    const progressFill = document.getElementById("progressFill");
+    const signoffBox = document.getElementById("signoffBox");
+    const itemsList = document.getElementById("itemsList");
+    const resetBtn = document.getElementById("resetBtn");
+    const signoffBtn = document.getElementById("signoffBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            checked: parsed.checked && typeof parsed.checked === "object" ? parsed.checked : {},
+            signoffs: parsed.signoffs && typeof parsed.signoffs === "object" ? parsed.signoffs : {}
+          };
+        }
+      } catch (_) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    async function loadChecklists() {
+      try {
+        const res = await fetch("./checklists.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error("Tom liste");
+        checklists = data;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (_) {}
+        sourceBadge.textContent = "checklists.json";
+        sourceBadge.classList.add("ready");
+      } catch (err) {
+        let cached = null;
+        try {
+          const c = localStorage.getItem(CACHE_KEY);
+          if (c) cached = JSON.parse(c);
+        } catch (_) {}
+
+        if (Array.isArray(cached) && cached.length > 0) {
+          checklists = cached;
+          sourceBadge.textContent = "Bufret versjon";
+          noticeBanner.textContent = "Kunne ikke oppdatere checklists.json nå – viser sist lagrede versjon på enheten.";
+          noticeBanner.classList.add("visible");
+        } else {
+          checklists = FALLBACK_CHECKLISTS;
+          sourceBadge.textContent = "Standardliste";
+          noticeBanner.textContent = "Fant ikke checklists.json – viser standardliste (last opp checklists.json i samme mappe som index.html).";
+          noticeBanner.classList.add("visible");
+        }
+      }
+
+      filteredChecklists = [...checklists];
+      activeId = checklists[0]?.id || null;
+      countInfo.textContent = `${checklists.length} sjekklister tilgjengelig`;
+      render();
+    }
+
+    function getActiveChecklist() {
+      return checklists.find((c) => c.id === activeId) || checklists[0] || null;
+    }
+
+    function getCheckedIndices(chk) {
+      const arr = state.checked[chk.id];
+      return Array.isArray(arr) ? arr : [];
+    }
+
+    function renderTabs() {
+      presetTabs.innerHTML = "";
+      filteredChecklists.forEach((chk) => {
+        const total = chk.items.length;
+        const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
+        const isDone = total > 0 && doneCount === total;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-tab" + (chk.id === activeId ? " active" : "") + (isDone ? " complete" : "");
+        btn.title = chk.title;
+        btn.innerHTML = `<span class="tab-dot"></span><span>${escapeHtml(chk.title)}</span>`;
+        btn.addEventListener("click", () => {
+          activeId = chk.id;
+          render();
+        });
+        presetTabs.appendChild(btn);
+      });
+    }
+
+    function renderActiveChecklist() {
+      const chk = getActiveChecklist();
+      if (!chk) return;
+
+      checklistTitle.textContent = chk.title;
+      checklistMeta.innerHTML = "";
+
+      const metaParts = [
+        chk.docNumber ? `Dok.nr. ${chk.docNumber}` : null,
+        chk.version ? `Versjon ${chk.version}` : null,
+        chk.revised ? `Revidert: ${chk.revised}` : null
+      ].filter(Boolean);
+
+      metaParts.forEach((m) => {
+        const span = document.createElement("span");
+        span.className = "meta-badge";
+        span.textContent = m;
+        checklistMeta.appendChild(span);
+      });
+
+      const total = chk.items.length;
+      const checkedSet = new Set(getCheckedIndices(chk).filter((i) => i >= 0 && i < total));
+      const done = checkedSet.size;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      progressText.textContent = `${done} av ${total} utført`;
+      progressPct.textContent = `${pct} %`;
+      progressFill.style.width = `${pct}%`;
+      progressFill.classList.toggle("done", total > 0 && done === total);
+
+      signoffBtn.disabled = !(total > 0 && done === total);
+
+      const signoff = state.signoffs[chk.id];
+      if (signoff && done === total) {
+        signoffBox.textContent = `Kvittert: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`;
+        signoffBox.classList.add("visible");
+      } else {
+        signoffBox.textContent = "";
+        signoffBox.classList.remove("visible");
+      }
+
+      itemsList.innerHTML = "";
+      chk.items.forEach((itemText, idx) => {
+        const isChecked = checkedSet.has(idx);
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "check-row" + (isChecked ? " checked" : "");
+        row.setAttribute("aria-pressed", String(isChecked));
+        row.innerHTML = `
+          <span class="checkbox-box" aria-hidden="true">${isChecked ? "✓" : ""}</span>
+          <span class="item-body">
+            <div class="item-num">Punkt ${idx + 1}</div>
+            <div class="item-text">${escapeHtml(itemText)}</div>
+          </span>
+        `;
+        row.addEventListener("click", () => {
+          const nextSet = new Set(getCheckedIndices(chk));
+          if (nextSet.has(idx)) {
+            nextSet.delete(idx);
+            delete state.signoffs[chk.id];
+          } else {
+            nextSet.add(idx);
+          }
+          state.checked[chk.id] = Array.from(nextSet);
+          saveState();
+          render();
+        });
+        itemsList.appendChild(row);
+      });
+    }
+
+    function render() {
+      renderTabs();
+      renderActiveChecklist();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        filteredChecklists = [...checklists];
+      } else {
+        filteredChecklists = checklists.filter((c) =>
+          (c.title && c.title.toLowerCase().includes(q)) ||
+          (c.docNumber && String(c.docNumber).toLowerCase().includes(q)) ||
+          (c.revised && c.revised.toLowerCase().includes(q))
+        );
+      }
+      if (filteredChecklists.length > 0 && !filteredChecklists.some((c) => c.id === activeId)) {
+        activeId = filteredChecklists[0].id;
+      }
+      renderTabs();
+      if (filteredChecklists.length > 0) renderActiveChecklist();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const chk = getActiveChecklist();
+      if (!chk) return;
+      state.checked[chk.id] = [];
+      delete state.signoffs[chk.id];
+      saveState();
+      render();
+      showToast("Sjekkliste nullstilt");
+    });
+
+    signoffBtn.addEventListener("click", () => {
+      const chk = getActiveChecklist();
+      if (!chk) return;
+      const initials = window.prompt("Initialer / navn for kvittering (valgfritt):", state.signoffs[chk.id]?.by || "") ?? "";
+      const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
+      state.signoffs[chk.id] = { by: initials.trim(), time: nowStr };
+      saveState();
+      render();
+      showToast("Sjekkliste kvittert");
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      const chk = getActiveChecklist();
+      if (!chk) return;
+      const checkedSet = new Set(getCheckedIndices(chk));
+      const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
+      const signoff = state.signoffs[chk.id];
+
+      const lines = [
+        `${chk.title}`,
+        `Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"}`,
+        `Tidspunkt: ${nowStr} (${checkedSet.size}/${chk.items.length} utført)`
+      ];
+      if (signoff) {
+        lines.push(`Kvittert: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`);
+      }
+      lines.push("");
+      chk.items.forEach((txt, i) => {
+        lines.push(`${checkedSet.has(i) ? "[x]" : "[ ]"} ${i + 1}. ${txt}`);
+      });
+
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Status kopiert til utklippstavle");
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Status kopiert");
+      }
+    });
+
+    loadState();
+    loadChecklists();
+  </script>
+</body>
+</html>
