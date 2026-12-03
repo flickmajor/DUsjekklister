@@ -259,6 +259,12 @@
       display: block;
     }
 
+    .signoff-box.stale {
+      background: var(--warning-soft);
+      border-color: #f0d399;
+      color: var(--warning-text);
+    }
+
     .items-list {
       display: flex;
       flex-direction: column;
@@ -455,7 +461,7 @@
     <div class="bottom-inner">
       <button type="button" class="btn" id="resetBtn">Nullstill</button>
       <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
-      <button type="button" class="btn btn-primary" id="emailBtn">Send e-post</button>
+      <button type="button" class="btn btn-primary" id="emailBtn" disabled>Send e-post</button>
     </div>
   </footer>
 
@@ -528,6 +534,19 @@
       toastEl.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function getTodayKey(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function isSignedToday(signoff, total, done) {
+      if (!signoff || !(total > 0 && done === total)) return false;
+      if (!signoff.dateKey) return false;
+      return signoff.dateKey === getTodayKey();
     }
 
     function loadState() {
@@ -631,11 +650,11 @@
       filteredChecklists.forEach((chk) => {
         const total = chk.items.length;
         const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
-        const isDone = total > 0 && doneCount === total;
+        const signedToday = isSignedToday(state.signoffs[chk.id], total, doneCount);
 
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "preset-tab" + (chk.id === activeId ? " active" : "") + (isDone ? " complete" : "");
+        btn.className = "preset-tab" + (chk.id === activeId ? " active" : "") + (signedToday ? " complete" : "");
         btn.title = chk.title;
         btn.innerHTML = `<span class="tab-dot"></span><span>${escapeHtml(chk.title)}</span>`;
         btn.addEventListener("click", () => {
@@ -670,22 +689,30 @@
       const total = chk.items.length;
       const checkedSet = new Set(getCheckedIndices(chk).filter((i) => i >= 0 && i < total));
       const done = checkedSet.size;
+      const isComplete = total > 0 && done === total;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
       progressText.textContent = `${done} av ${total} utført`;
       progressPct.textContent = `${pct} %`;
       progressFill.style.width = `${pct}%`;
-      progressFill.classList.toggle("done", total > 0 && done === total);
+      progressFill.classList.toggle("done", isComplete);
 
-      signoffBtn.disabled = !(total > 0 && done === total);
+      signoffBtn.disabled = !isComplete;
 
       const signoff = state.signoffs[chk.id];
-      if (signoff && done === total) {
-        signoffBox.textContent = `Kvittert: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`;
+      const signedToday = isSignedToday(signoff, total, done);
+      emailBtn.disabled = !signedToday;
+
+      if (signedToday) {
+        signoffBox.textContent = `Signert i dag: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`;
+        signoffBox.classList.remove("stale");
         signoffBox.classList.add("visible");
+      } else if (signoff && isComplete) {
+        signoffBox.textContent = `Tidligere signering (${signoff.dateKey || "eldre dato"}) – kun dagens signerte sjekklister sendes. Nullstill eller kvitter på nytt for i dag.`;
+        signoffBox.classList.add("stale", "visible");
       } else {
         signoffBox.textContent = "";
-        signoffBox.classList.remove("visible");
+        signoffBox.classList.remove("stale", "visible");
       }
 
       itemsList.innerHTML = "";
@@ -790,11 +817,16 @@
       if (trimmedSigner) {
         saveLastSigner(trimmedSigner);
       }
-      const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
-      state.signoffs[chk.id] = { by: trimmedSigner, time: nowStr };
+      const now = new Date();
+      const nowStr = now.toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
+      state.signoffs[chk.id] = {
+        by: trimmedSigner,
+        time: nowStr,
+        dateKey: getTodayKey(now)
+      };
       saveState();
       render();
-      showToast("Sjekkliste kvittert");
+      showToast("Sjekkliste signert for i dag");
     });
 
     emailBtn.addEventListener("click", () => {
@@ -803,36 +835,23 @@
       const total = chk.items.length;
       const checkedSet = new Set(getCheckedIndices(chk).filter((i) => i >= 0 && i < total));
       const done = checkedSet.size;
-      const isComplete = total > 0 && done === total;
       const signoff = state.signoffs[chk.id];
+
+      if (!isSignedToday(signoff, total, done)) {
+        showToast("Kun dagens signerte sjekklister kan sendes");
+        return;
+      }
+
       const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
-
-      const statusLabel = isComplete ? (signoff ? "KVITTERT" : "FULLFØRT") : "IKKE FULLFØRT";
-      const subject = `Sjekkliste: ${chk.title} (${statusLabel})`;
-
-      const uncheckedItems = [];
-      chk.items.forEach((txt, i) => {
-        if (!checkedSet.has(i)) {
-          uncheckedItems.push(`- Punkt ${i + 1}: ${txt}`);
-        }
-      });
+      const subject = `Signert sjekkliste (${signoff.dateKey}): ${chk.title}`;
 
       const bodyLines = [
         `Sjekkliste: ${chk.title}`,
         `Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"}`,
-        `Status: ${done}/${total} utført (${statusLabel})`,
-        `Tidspunkt: ${nowStr}`
+        `Status: ${done}/${total} utført (SIGNERT I DAG)`,
+        `Signert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`,
+        `Sendt tidspunkt: ${nowStr}`
       ];
-
-      if (signoff && isComplete) {
-        bodyLines.push(`Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
-      }
-
-      if (uncheckedItems.length > 0) {
-        bodyLines.push("");
-        bodyLines.push("Ikke utførte punkter:");
-        bodyLines.push(...uncheckedItems);
-      }
 
       const mailtoUrl =
         `mailto:${encodeURIComponent(MAIL_RECIPIENT)}` +
