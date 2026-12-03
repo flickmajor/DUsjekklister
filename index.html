@@ -29,13 +29,17 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
-      padding-bottom: 96px;
+      padding-bottom: 110px;
     }
 
     .app-shell {
@@ -50,7 +54,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
@@ -275,7 +279,7 @@
       cursor: pointer;
       color: var(--text);
       font-size: 1rem;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
     }
 
     .check-row:active {
@@ -285,6 +289,11 @@
     .check-row.checked {
       background: #f4fbf7;
       border-color: #b7e1c8;
+    }
+
+    .check-row.next-up:not(.checked) {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
     }
 
     .checkbox-box {
@@ -402,7 +411,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="app-header">
+    <header class="app-header" id="appHeader">
       <div class="header-top">
         <div>
           <h1 class="brand-title">Sjekklister</h1>
@@ -488,13 +497,16 @@
     let checklists = [];
     let filteredChecklists = [];
     let activeId = null;
+    let focusIndex = null;
     let state = { checked: {}, signoffs: {} };
 
+    const appHeader = document.getElementById("appHeader");
     const searchInput = document.getElementById("searchInput");
     const presetTabs = document.getElementById("presetTabs");
     const countInfo = document.getElementById("countInfo");
     const sourceBadge = document.getElementById("sourceBadge");
     const noticeBanner = document.getElementById("noticeBanner");
+    const checklistHeaderCard = document.getElementById("checklistHeaderCard");
     const checklistTitle = document.getElementById("checklistTitle");
     const checklistMeta = document.getElementById("checklistMeta");
     const progressText = document.getElementById("progressText");
@@ -531,6 +543,13 @@
       try {
         localStorage.setItem(STATE_KEY, JSON.stringify(state));
       } catch (_) {}
+    }
+
+    function scrollToElement(el) {
+      if (!el) return;
+      const headerHeight = appHeader ? appHeader.offsetHeight : 0;
+      const y = el.getBoundingClientRect().top + window.scrollY - headerHeight - 14;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
     }
 
     async function loadChecklists() {
@@ -578,6 +597,17 @@
       return Array.isArray(arr) ? arr : [];
     }
 
+    function findNextUncheckedIndex(chk, fromIndex, checkedSet) {
+      const total = chk.items.length;
+      for (let i = fromIndex + 1; i < total; i++) {
+        if (!checkedSet.has(i)) return i;
+      }
+      for (let i = 0; i < fromIndex; i++) {
+        if (!checkedSet.has(i)) return i;
+      }
+      return null;
+    }
+
     function renderTabs() {
       presetTabs.innerHTML = "";
       filteredChecklists.forEach((chk) => {
@@ -592,6 +622,7 @@
         btn.innerHTML = `<span class="tab-dot"></span><span>${escapeHtml(chk.title)}</span>`;
         btn.addEventListener("click", () => {
           activeId = chk.id;
+          focusIndex = null;
           render();
         });
         presetTabs.appendChild(btn);
@@ -642,9 +673,11 @@
       itemsList.innerHTML = "";
       chk.items.forEach((itemText, idx) => {
         const isChecked = checkedSet.has(idx);
+        const isNextUp = !isChecked && focusIndex === idx;
         const row = document.createElement("button");
         row.type = "button";
-        row.className = "check-row" + (isChecked ? " checked" : "");
+        row.dataset.index = String(idx);
+        row.className = "check-row" + (isChecked ? " checked" : "") + (isNextUp ? " next-up" : "");
         row.setAttribute("aria-pressed", String(isChecked));
         row.innerHTML = `
           <span class="checkbox-box" aria-hidden="true">${isChecked ? "✓" : ""}</span>
@@ -655,15 +688,32 @@
         `;
         row.addEventListener("click", () => {
           const nextSet = new Set(getCheckedIndices(chk));
+          let didCheck = false;
+
           if (nextSet.has(idx)) {
             nextSet.delete(idx);
             delete state.signoffs[chk.id];
+            focusIndex = idx;
           } else {
             nextSet.add(idx);
+            didCheck = true;
+            focusIndex = findNextUncheckedIndex(chk, idx, nextSet);
           }
+
           state.checked[chk.id] = Array.from(nextSet);
           saveState();
           render();
+
+          if (didCheck) {
+            requestAnimationFrame(() => {
+              if (focusIndex !== null) {
+                const nextRow = itemsList.querySelector(`[data-index="${focusIndex}"]`);
+                scrollToElement(nextRow);
+              } else {
+                scrollToElement(checklistHeaderCard);
+              }
+            });
+          }
         });
         itemsList.appendChild(row);
       });
@@ -695,6 +745,7 @@
       }
       if (filteredChecklists.length > 0 && !filteredChecklists.some((c) => c.id === activeId)) {
         activeId = filteredChecklists[0].id;
+        focusIndex = null;
       }
       renderTabs();
       if (filteredChecklists.length > 0) renderActiveChecklist();
@@ -705,8 +756,10 @@
       if (!chk) return;
       state.checked[chk.id] = [];
       delete state.signoffs[chk.id];
+      focusIndex = 0;
       saveState();
       render();
+      scrollToElement(checklistHeaderCard);
       showToast("Sjekkliste nullstilt");
     });
 
