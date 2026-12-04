@@ -42,7 +42,7 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
-      padding-bottom: 112px;
+      padding-bottom: 118px;
     }
 
     .app-shell {
@@ -366,25 +366,25 @@
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(10px);
       border-top: 1px solid var(--border);
-      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
     }
 
     .bottom-inner {
       max-width: 780px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 0.9fr 1fr 1.35fr;
-      gap: 8px;
+      grid-template-columns: 0.8fr 0.85fr 0.95fr 1.3fr;
+      gap: 6px;
     }
 
     .btn {
       min-height: 48px;
-      padding: 10px 10px;
+      padding: 10px 6px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -473,6 +473,7 @@
   <footer class="bottom-bar">
     <div class="bottom-inner">
       <button type="button" class="btn" id="resetBtn">Nullstill</button>
+      <button type="button" class="btn" id="repeatBtn">Gjenta</button>
       <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
       <button type="button" class="btn btn-primary" id="emailBtn" disabled>Send e-post (0)</button>
     </div>
@@ -512,7 +513,8 @@
       }
     ];
 
-    const STATE_KEY = "kiss_dive_checklist_state_v1";
+    const STATE_KEY = "kiss_dive_checklist_state_v2";
+    const LEGACY_STATE_KEY = "kiss_dive_checklist_state_v1";
     const CACHE_KEY = "kiss_dive_checklists_cache_v1";
     const LAST_SIGNER_KEY = "kiss_dive_last_signer_v1";
 
@@ -520,7 +522,7 @@
     let filteredChecklists = [];
     let activeId = null;
     let focusIndex = null;
-    let state = { checked: {}, signoffs: {} };
+    let state = { checked: {}, signoffs: {}, history: {} };
     let lastSigner = "";
 
     const appHeader = document.getElementById("appHeader");
@@ -538,6 +540,7 @@
     const signoffBox = document.getElementById("signoffBox");
     const itemsList = document.getElementById("itemsList");
     const resetBtn = document.getElementById("resetBtn");
+    const repeatBtn = document.getElementById("repeatBtn");
     const signoffBtn = document.getElementById("signoffBtn");
     const emailBtn = document.getElementById("emailBtn");
     const toastEl = document.getElementById("toast");
@@ -613,12 +616,13 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STATE_KEY);
+        const raw = localStorage.getItem(STATE_KEY) || localStorage.getItem(LEGACY_STATE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           state = {
             checked: parsed.checked && typeof parsed.checked === "object" ? parsed.checked : {},
-            signoffs: parsed.signoffs && typeof parsed.signoffs === "object" ? parsed.signoffs : {}
+            signoffs: parsed.signoffs && typeof parsed.signoffs === "object" ? parsed.signoffs : {},
+            history: parsed.history && typeof parsed.history === "object" ? parsed.history : {}
           };
         }
       } catch (_) {}
@@ -741,10 +745,12 @@
       checklistTitle.textContent = chk.title;
       checklistMeta.innerHTML = "";
 
+      const runsCount = Array.isArray(state.history[chk.id]) ? state.history[chk.id].length : 0;
       const metaParts = [
         chk.docNumber ? `Dok.nr. ${chk.docNumber}` : null,
         chk.version ? `Versjon ${chk.version}` : null,
-        chk.revised ? `Revidert: ${chk.revised}` : null
+        chk.revised ? `Revidert: ${chk.revised}` : null,
+        runsCount > 0 ? `Tidligere runder: ${runsCount}` : null
       ].filter(Boolean);
 
       metaParts.forEach((m) => {
@@ -877,6 +883,32 @@
       render();
       scrollToElement(checklistHeaderCard);
       showToast("Sjekkliste nullstilt");
+    });
+
+    repeatBtn.addEventListener("click", () => {
+      const chk = getActiveChecklist();
+      if (!chk) return;
+      const currentChecked = getCheckedIndices(chk);
+      const currentSignoff = state.signoffs[chk.id] || null;
+
+      if (currentChecked.length > 0 || currentSignoff) {
+        if (!Array.isArray(state.history[chk.id])) {
+          state.history[chk.id] = [];
+        }
+        state.history[chk.id].push({
+          checked: [...currentChecked],
+          signoff: currentSignoff ? { ...currentSignoff } : null,
+          archivedAt: new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" })
+        });
+      }
+
+      state.checked[chk.id] = [];
+      delete state.signoffs[chk.id];
+      focusIndex = 0;
+      saveState();
+      render();
+      scrollToElement(checklistHeaderCard);
+      showToast("Ny runde startet – tidligere lagret i nettleseren");
     });
 
     signoffBtn.addEventListener("click", () => {
