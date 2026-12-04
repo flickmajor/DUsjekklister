@@ -385,4 +385,141 @@
     .btn-success {
       background: var(--success);
       border-color: var(--success);
-      color: #
+      color: #ffffff;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      background: #141b24;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header" id="appHeader">
+      <div class="header-top">
+        <div>
+          <h1 class="brand-title">Sjekklister</h1>
+          <div class="brand-sub" id="countInfo">Laster sjekklister…</div>
+        </div>
+        <div class="status-pill" id="sourceBadge">checklists.json</div>
+      </div>
+      <input
+        type="search"
+        id="searchInput"
+        class="search-input"
+        placeholder="Søk i sjekklister (nummer, tittel eller dok.nr.)…"
+        autocomplete="off"
+      />
+      <div class="preset-tabs" id="presetTabs" role="tablist" aria-label="Velg sjekkliste"></div>
+    </header>
+
+    <main class="content">
+      <div class="notice-banner" id="noticeBanner"></div>
+
+      <section class="checklist-card" id="checklistHeaderCard">
+        <h2 class="checklist-title" id="checklistTitle">Laster…</h2>
+        <div class="meta-row" id="checklistMeta"></div>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="progressText">0 av 0 utført</span>
+            <span id="progressPct">0 %</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+        <div class="signoff-box" id="signoffBox"></div>
+      </section>
+
+      <section class="items-list" id="itemsList" aria-label="Sjekkpunkter"></section>
+    </main>
+  </div>
+
+  <footer class="bottom-bar">
+    <div class="bottom-inner">
+      <button type="button" class="btn" id="resetBtn">Nullstill</button>
+      <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
+      <button type="button" class="btn btn-primary" id="emailBtn" disabled>Send e-post (0)</button>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const MAIL_RECIPIENT = "dummy@hvl.no";
+
+    const FALLBACK_CHECKLISTS = [
+      {
+        id: "chk-01",
+        title: "01 Kontroll av hjelmdykkerutstyr før dykking",
+        docNumber: "732",
+        version: "1.4",
+        revised: "Peter Torheim (31.08.17, revidert 05.02.26)",
+        items: [
+          "Tetthetskontroller dykkerslangen til 6 bar. Sjekk slangen for lekkasje og skader",
+          "Sjekk nikkeventilen og innvendig \"tallerken\". Skru ventilen i helt åpen stilling",
+          "Sjekk tilbakeslagsventilen i innløpsventil",
+          "Blås igjennom dykkerslangen og sjekk at pakninger er på plass, før slangen kobles til innløpsventilen på dykkerhjelmen",
+          "Sjekk at spyttekran fungerer",
+          "Sjekk lærpakningen på frontglass",
+          "Sjekk lærpakningen på brystplate",
+          "Sjekk at sikringsknast bak på dykkerhjelm fungerer",
+          "Sjekk telefonbend for skader",
+          "Sjekk at kommunikasjon fungerer",
+          "Sjekk blylodd og loddfester",
+          "Sjekk dykkerbelte med D-ringer og kniv",
+          "Sjekk skrittreim",
+          "Sjekk dykkerstøvler og lisser",
+          "Sjekk dykkerdraktens mansjetter og gummikrage",
+          "Sjekk at hjelm - brystplate og skinner hører sammen (serienr.)",
+          "Kvittere i operasjonsloggbok"
+        ]
+      }
+    ];
+
+    const STATE_KEY = "kiss_dive_checklist_state_v1";
+    const CACHE_KEY = "kiss_dive_checklists_cache_v1";
+    const LAST_SIGNER_KEY = "kiss_dive_last_signer_v1";
+
+    let checklists = [];
+    let filteredChecklists = [];
+    let activeId = null;
+    let focusIndex = null;
+    let state = { checked: {}, signoffs: {} };
+    let lastSigner = "";
+
+    const appHeader = document.getElementById("appHeader");
+    const searchInput = document.getElementById("searchInput");
+    const presetTabs = document.getElementById("presetTabs");
+    const countInfo = document.getElementById("countInfo");
+    const sourceBadge = document.getElementById("sourceBadge");
+    const noticeBanner = document.getElementById("noticeBanner");
+    const checklistHeaderCard = document.getElementById("checklistHeaderCard");
+    const checklistTitle = document.getElementById("checklistTitle");
+    const checklistMeta = document.getElementById("checklistMeta");
+    const progressText = document.getElementById("progressText");
+    const progressPct = document.getElementById("progressPct");
+    const progressFill = document.getElementById("progressFill");
+    const
