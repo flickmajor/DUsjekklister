@@ -100,7 +100,7 @@
 
     .controls-row {
       display: grid;
-      grid-template-columns: 225px 1fr;
+      grid-template-columns: 245px 1fr;
       gap: 8px;
       margin-bottom: 10px;
     }
@@ -460,7 +460,7 @@
           <option value="DP6">DP6 (120–129)</option>
           <option value="DP7 & DP8">DP7 &amp; DP8 (60–69)</option>
           <option value="DP9">DP9 (130–139)</option>
-          <option value="DP10 våtklokke">DP10 våtklokke (30–39)</option>
+          <option value="DP10 våtklokke">DP10 våtklokke (30–39, 310–320)</option>
           <option value="DP12">DP12 (140–149)</option>
           <option value="DP14">DP14 (150–159)</option>
         </select>
@@ -519,7 +519,10 @@
       "DP6": [[120, 129]],
       "DP7 & DP8": [[60, 69]],
       "DP9": [[130, 139]],
-      "DP10 våtklokke": [[30, 39]],
+      "DP10 våtklokke": [
+        [30, 39],
+        [310, 320]
+      ],
       "DP12": [[140, 149]],
       "DP14": [[150, 159]]
     };
@@ -555,9 +558,11 @@
 
     const STATE_KEY = "kiss_dive_checklist_state_v1";
     const CACHE_KEY = "kiss_dive_checklists_cache_v1";
+    const DP_CACHE_KEY = "kiss_dive_dp_checklists_cache_v1";
     const LAST_SIGNER_KEY = "kiss_dive_last_signer_v1";
 
-    let checklists = [];
+    let mainChecklists = [];
+    let dpChecklists = [];
     let filteredChecklists = [];
     let selectedDp = "";
     let activeId = null;
@@ -604,9 +609,6 @@
     }
 
     function getChecklistDp(chk) {
-      if (chk && typeof chk.dp === "string" && chk.dp.trim() && Object.prototype.hasOwnProperty.call(DP_RANGES, chk.dp.trim())) {
-        return chk.dp.trim();
-      }
       const num = extractLeadingNumber(chk);
       if (num === null) return null;
       for (const dp of Object.keys(DP_RANGES)) {
@@ -615,18 +617,19 @@
       return null;
     }
 
-    function matchesSelectedDp(chk, dp) {
-      if (!dp) return true;
-      if (chk && typeof chk.dp === "string" && chk.dp.trim() === dp) return true;
-      const num = extractLeadingNumber(chk);
-      return isNumberInDp(num, dp);
+    function getAllChecklists() {
+      return [...mainChecklists, ...dpChecklists];
     }
 
     function applyFilters(selectFirstMatch = false) {
       const q = searchInput.value.trim().toLowerCase();
+      const pool = selectedDp ? dpChecklists : mainChecklists;
 
-      filteredChecklists = checklists.filter((chk) => {
-        if (!matchesSelectedDp(chk, selectedDp)) return false;
+      filteredChecklists = pool.filter((chk) => {
+        if (selectedDp) {
+          const num = extractLeadingNumber(chk);
+          if (!isNumberInDp(num, selectedDp)) return false;
+        }
         if (!q) return true;
         return (
           (chk.title && chk.title.toLowerCase().includes(q)) ||
@@ -666,7 +669,7 @@
     function getPendingSignedToday() {
       const todayKey = getTodayKey();
       const pendingList = [];
-      checklists.forEach((chk) => {
+      getAllChecklists().forEach((chk) => {
         const items = Array.isArray(chk.items) ? chk.items : [];
         const total = items.length;
         const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
@@ -687,7 +690,7 @@
     function getSentTodayCount() {
       const todayKey = getTodayKey();
       let count = 0;
-      checklists.forEach((chk) => {
+      getAllChecklists().forEach((chk) => {
         const items = Array.isArray(chk.items) ? chk.items : [];
         const total = items.length;
         const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
@@ -704,7 +707,9 @@
       const sentCount = getSentTodayCount();
       emailBtn.disabled = pendingCount === 0;
       emailBtn.textContent = `Send e-post (${pendingCount})`;
-      const scopeLabel = selectedDp ? `${selectedDp} (${filteredChecklists.length})` : `${checklists.length} sjekklister`;
+      const scopeLabel = selectedDp
+        ? `${selectedDp} (${filteredChecklists.length})`
+        : `${mainChecklists.length} sjekklister`;
       countInfo.textContent = `${scopeLabel} • ${pendingCount} klar • ${sentCount} sendt inn i dag`;
     }
 
@@ -749,34 +754,54 @@
     }
 
     async function loadChecklists() {
+      let mainLoadedOk = false;
+
       try {
         const res = await fetch("./checklists.json", { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if (!Array.isArray(data) || data.length === 0) throw new Error("Tom liste");
-        checklists = data;
+        mainChecklists = data;
+        mainLoadedOk = true;
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (_) {}
-        sourceBadge.textContent = "checklists.json";
-        sourceBadge.classList.add("ready");
-      } catch (err) {
+      } catch (_) {
         let cached = null;
         try {
           const c = localStorage.getItem(CACHE_KEY);
           if (c) cached = JSON.parse(c);
-        } catch (_) {}
+        } catch (__) {}
 
         if (Array.isArray(cached) && cached.length > 0) {
-          checklists = cached;
-          sourceBadge.textContent = "Bufret versjon";
+          mainChecklists = cached;
           noticeBanner.textContent = "Kunne ikke oppdatere checklists.json nå – viser sist lagrede versjon på enheten.";
           noticeBanner.classList.add("visible");
         } else {
-          checklists = FALLBACK_CHECKLISTS;
-          sourceBadge.textContent = "Standardliste";
+          mainChecklists = FALLBACK_CHECKLISTS;
           noticeBanner.textContent = "Fant ikke checklists.json – viser standardliste (last opp checklists.json i samme mappe som index.html).";
           noticeBanner.classList.add("visible");
         }
       }
+
+      try {
+        const dpRes = await fetch("./dp-checklists.json", { cache: "no-store" });
+        if (!dpRes.ok) throw new Error("HTTP " + dpRes.status);
+        const dpData = await dpRes.json();
+        if (Array.isArray(dpData)) {
+          dpChecklists = dpData;
+          try { localStorage.setItem(DP_CACHE_KEY, JSON.stringify(dpData)); } catch (_) {}
+        }
+      } catch (_) {
+        try {
+          const dc = localStorage.getItem(DP_CACHE_KEY);
+          if (dc) {
+            const parsedDp = JSON.parse(dc);
+            if (Array.isArray(parsedDp)) dpChecklists = parsedDp;
+          }
+        } catch (__) {}
+      }
+
+      sourceBadge.textContent = mainLoadedOk ? "checklists.json" : "Bufret versjon";
+      sourceBadge.classList.toggle("ready", mainLoadedOk);
 
       applyFilters(true);
       render();
@@ -834,7 +859,7 @@
       const chk = getActiveChecklist();
       if (!chk) {
         checklistTitle.textContent = selectedDp
-          ? `Ingen sjekkliste funnet for ${selectedDp}`
+          ? `Ingen sjekkliste funnet for ${selectedDp} i dp-checklists.json`
           : "Ingen sjekklister funnet";
         checklistMeta.innerHTML = "";
         progressText.textContent = "0 av 0 utført";
@@ -851,7 +876,7 @@
       checklistTitle.textContent = chk.title;
       checklistMeta.innerHTML = "";
 
-      const chkDp = getChecklistDp(chk);
+      const chkDp = selectedDp || getChecklistDp(chk);
       const metaParts = [
         chkDp ? `Plass: ${chkDp}` : null,
         chk.docNumber ? `Dok.nr. ${chk.docNumber}` : null,
