@@ -456,5 +456,52 @@
       "Signer loggbok for utført sjekkliste 206 — Signert",
       "Merknad: Sjekklisten utenføres innendørs på dykkepost og utføres av familiarisert personell."
     ]
+  },
+  {
+    "id": "chk-729",
+    "title": "Kontrolliste for hjelmdykker",
+    "docNumber": "729",
+    "version": "1.5",
+    "revised": "Peter Torheim (19.03.26)",
+    "items": [
+      "1. LUFTSLANGEN FASTSKRUDD TIL LUFTINNLØPSVENTIL",
+      "2. EKSOS- /NIKKEVENTIL I FULL ÅPEN STILLING",
+      "3. SPYTTEKRAN I ÅPEN STILLING",
+      "4. SIKRINGSKNAST I LÅST STILLING",
+      "5. FRONTGLASS FASTSKRUDD",
+      "6. DYKKERSLANGE FESTET TIL BELTE MED LÅSBAR KARABINKROK",
+      "7. DYKKERSLANGE FESTET TIL BRYSTPLATE MED STOPPESTIKK",
+      "8. GUL DYKKERKNIV FESTET I BELTE",
+      "9. SJEKK AT SENSUS ULTRA ER MONTERT",
+      "10. LODDTAU I KROKER PÅ HJELM",
+      "11. DYBDEMÅLER",
+      "12. OPPTAKER STARTET"
+    ]
+  },
+  {
+    "id": "chk-01",
+    "title": "01 Kontroll av hjelmdykkerutstyr før dykking",
+    "docNumber": "732",
+    "version": "1.4",
+    "revised": "Peter Torheim (31.08.17)",
+    "items": [
+      "1. TETTHETSKONTROLLER DYKKERSLANGEN TIL 6 BAR. SJEKK SLANGEN FOR LEKKASJE OG SKADER",
+      "2. SJEKK NIKKEVENTILEN OG INNVENDIG \"TALLERKEN\". SKRU VENTILEN I HELT ÅPEN STILLING",
+      "3. SJEKK TILBAKESLAGSVENTILEN I INNLØPSVENTIL",
+      "4. BLÅS IGJENNOM DYKKERSLANGEN OG SJEKK AT PAKNINGER ER PÅ PLASS, FØR SLANGEN KOBLES TIL INNLØPSVENTILEN PÅ DYKKERHJELMEN",
+      "5. SJEKK AT SPYTTEKRAN FUNGERER",
+      "6. SJEKK LÆRPAKNINGEN PÅ FRONTGLASS",
+      "7. SJEKK LÆRPAKNINGEN PÅ BRYSTPLATE",
+      "8. SJEKK AT SIKRINGSKNAST BAK PÅ DYKKERHJELM FUNGERER",
+      "9. SJEKK TELEFONBEND FOR SKADER",
+      "10. SJEKK AT KOMMUNIKASJON FUNGERER",
+      "11. SJEKK BLYLODD OG LODDFESTER",
+      "12. SJEKK DYKKERBELTE MED D-RINGER OG KNIV",
+      "13. SJEKK SKRITTREIM",
+      "14. SJEKK DYKKERSTØVLER OG LISSER",
+      "15. SJEKK DYKKERDRAKTENS MANSJETTER OG GUMMIKRAGE",
+      "16. SJEKK AT HJELM - BRYSTPLATE OG SKINNER HØRER SAMMEN (SERIENR.)",
+      "17. KVITTERE I OPERASJONSLOGGBOK"
+    ]
   }
 ]
