@@ -360,7 +360,7 @@
       max-width: 780px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 0.95fr 1.05fr 1.25fr;
+      grid-template-columns: 0.9fr 1fr 1.35fr;
       gap: 8px;
     }
 
@@ -461,7 +461,7 @@
     <div class="bottom-inner">
       <button type="button" class="btn" id="resetBtn">Nullstill</button>
       <button type="button" class="btn btn-success" id="signoffBtn" disabled>Kvitter</button>
-      <button type="button" class="btn btn-primary" id="emailBtn" disabled>Send e-post</button>
+      <button type="button" class="btn btn-primary" id="emailBtn" disabled>Send e-post (0)</button>
     </div>
   </footer>
 
@@ -549,6 +549,29 @@
       return signoff.dateKey === getTodayKey();
     }
 
+    function getAllSignedToday() {
+      const todayKey = getTodayKey();
+      const signedList = [];
+      checklists.forEach((chk) => {
+        const items = Array.isArray(chk.items) ? chk.items : [];
+        const total = items.length;
+        const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
+        const signoff = state.signoffs[chk.id];
+        if (signoff && total > 0 && doneCount === total && signoff.dateKey === todayKey) {
+          signedList.push({ chk, total, doneCount, signoff });
+        }
+      });
+      return signedList;
+    }
+
+    function updateEmailButton() {
+      const signedList = getAllSignedToday();
+      const count = signedList.length;
+      emailBtn.disabled = count === 0;
+      emailBtn.textContent = `Send e-post (${count})`;
+      countInfo.textContent = `${checklists.length} sjekklister • ${count} signert i dag`;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STATE_KEY);
@@ -621,7 +644,6 @@
 
       filteredChecklists = [...checklists];
       activeId = checklists[0]?.id || null;
-      countInfo.textContent = `${checklists.length} sjekklister tilgjengelig`;
       render();
     }
 
@@ -667,6 +689,7 @@
     }
 
     function renderActiveChecklist() {
+      updateEmailButton();
       const chk = getActiveChecklist();
       if (!chk) return;
 
@@ -701,7 +724,6 @@
 
       const signoff = state.signoffs[chk.id];
       const signedToday = isSignedToday(signoff, total, done);
-      emailBtn.disabled = !signedToday;
 
       if (signedToday) {
         signoffBox.textContent = `Signert i dag: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`;
@@ -830,36 +852,39 @@
     });
 
     emailBtn.addEventListener("click", () => {
-      const chk = getActiveChecklist();
-      if (!chk) return;
-      const total = chk.items.length;
-      const checkedSet = new Set(getCheckedIndices(chk).filter((i) => i >= 0 && i < total));
-      const done = checkedSet.size;
-      const signoff = state.signoffs[chk.id];
-
-      if (!isSignedToday(signoff, total, done)) {
-        showToast("Kun dagens signerte sjekklister kan sendes");
+      const signedList = getAllSignedToday();
+      if (signedList.length === 0) {
+        showToast("Ingen sjekklister er signert i dag");
         return;
       }
 
+      const todayKey = getTodayKey();
       const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
-      const subject = `Signert sjekkliste (${signoff.dateKey}): ${chk.title}`;
+      const subject =
+        signedList.length === 1
+          ? `Signert sjekkliste (${todayKey}): ${signedList[0].chk.title}`
+          : `Signerte sjekklister (${todayKey}) – ${signedList.length} stk`;
 
       const bodyLines = [
-        `Sjekkliste: ${chk.title}`,
-        `Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"}`,
-        `Status: ${done}/${total} utført (SIGNERT I DAG)`,
-        `Signert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`,
-        `Sendt tidspunkt: ${nowStr}`
+        `Signerte sjekklister for ${todayKey} (${signedList.length} stk):`,
+        `Sendt tidspunkt: ${nowStr}`,
+        ""
       ];
+
+      signedList.forEach(({ chk, total, doneCount, signoff }, idx) => {
+        bodyLines.push(`${idx + 1}. ${chk.title}`);
+        bodyLines.push(`   Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
+        bodyLines.push(`   Signert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
+        bodyLines.push("");
+      });
 
       const mailtoUrl =
         `mailto:${encodeURIComponent(MAIL_RECIPIENT)}` +
         `?subject=${encodeURIComponent(subject)}` +
-        `&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+        `&body=${encodeURIComponent(bodyLines.join("\n").trim())}`;
 
       window.location.href = mailtoUrl;
-      showToast("Åpner e-postklient…");
+      showToast(`Åpner e-post med ${signedList.length} sjekkliste(r)…`);
     });
 
     loadState();
