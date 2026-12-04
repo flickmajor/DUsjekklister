@@ -1322,9 +1322,3 @@
     ]
   }
 ]
-```[cite: 1]
-
-<ElicitationsGroup message="Hvordan ser dette ut for bruken på DP-ene?">
-  <Elicitation label="Ser bra ut, tester nå" query="Dette ser ryddig ut – jeg laster opp dp-checklists.json på GitHub og tester."/>
-  <Elicitation label="Juster 318 LARS-punkter" query="Jeg vil gjerne ha 318 LARS PROSEDYRE delt inn eller formatert litt annerledes."/>
-</ElicitationsGroup>
