@@ -165,7 +165,7 @@
       background: var(--success);
     }
 
-    .preset-tab.kvittert:not(.active) .tab-dot {
+    .preset-tab.sent:not(.active) .tab-dot {
       background: var(--accent);
     }
 
@@ -266,7 +266,7 @@
       display: block;
     }
 
-    .signoff-box.kvittert {
+    .signoff-box.sent {
       background: var(--sent-bg);
       border-color: var(--sent-border);
       color: var(--sent-text);
@@ -562,7 +562,7 @@
       return signoff.dateKey === getTodayKey();
     }
 
-    function isKvittertToday(signoff, total, done) {
+    function isSentToday(signoff, total, done) {
       if (!isSignedToday(signoff, total, done)) return false;
       return signoff.sentDateKey === getTodayKey();
     }
@@ -588,14 +588,14 @@
       return pendingList;
     }
 
-    function getKvittertTodayCount() {
+    function getSentTodayCount() {
       const todayKey = getTodayKey();
       let count = 0;
       checklists.forEach((chk) => {
         const items = Array.isArray(chk.items) ? chk.items : [];
         const total = items.length;
         const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
-        if (isKvittertToday(state.signoffs[chk.id], total, doneCount)) {
+        if (isSentToday(state.signoffs[chk.id], total, doneCount)) {
           count += 1;
         }
       });
@@ -605,10 +605,10 @@
     function updateEmailButton() {
       const pendingList = getPendingSignedToday();
       const pendingCount = pendingList.length;
-      const kvittertCount = getKvittertTodayCount();
+      const sentCount = getSentTodayCount();
       emailBtn.disabled = pendingCount === 0;
       emailBtn.textContent = `Send e-post (${pendingCount})`;
-      countInfo.textContent = `${checklists.length} sjekklister • ${pendingCount} klar • ${kvittertCount} kvittert i dag`;
+      countInfo.textContent = `${checklists.length} sjekklister • ${pendingCount} klar • ${sentCount} sendt inn i dag`;
     }
 
     function loadState() {
@@ -712,8 +712,8 @@
         const total = chk.items.length;
         const doneCount = getCheckedIndices(chk).filter((i) => i >= 0 && i < total).length;
         const signoff = state.signoffs[chk.id];
-        const kvittertToday = isKvittertToday(signoff, total, doneCount);
-        const signedToday = !kvittertToday && isSignedToday(signoff, total, doneCount);
+        const sentToday = isSentToday(signoff, total, doneCount);
+        const signedToday = !sentToday && isSignedToday(signoff, total, doneCount);
 
         const btn = document.createElement("button");
         btn.type = "button";
@@ -721,7 +721,7 @@
           "preset-tab" +
           (chk.id === activeId ? " active" : "") +
           (signedToday ? " complete" : "") +
-          (kvittertToday ? " kvittert" : "");
+          (sentToday ? " sent" : "");
         btn.title = chk.title;
         btn.innerHTML = `<span class="tab-dot"></span><span>${escapeHtml(chk.title)}</span>`;
         btn.addEventListener("click", () => {
@@ -768,14 +768,14 @@
       signoffBtn.disabled = !isComplete;
 
       const signoff = state.signoffs[chk.id];
-      const kvittertToday = isKvittertToday(signoff, total, done);
+      const sentToday = isSentToday(signoff, total, done);
       const signedToday = isSignedToday(signoff, total, done);
 
-      signoffBox.classList.remove("kvittert", "stale", "visible");
+      signoffBox.classList.remove("sent", "stale", "visible");
 
-      if (kvittertToday) {
-        signoffBox.textContent = `Kvittert i dag: ${signoff.by ? signoff.by + " – " : ""}${signoff.sentTime || signoff.time}`;
-        signoffBox.classList.add("kvittert", "visible");
+      if (sentToday) {
+        signoffBox.textContent = `Sendt inn i dag: ${signoff.by ? signoff.by + " – " : ""}${signoff.sentTime || signoff.time}`;
+        signoffBox.classList.add("sent", "visible");
       } else if (signedToday) {
         signoffBox.textContent = `Signert i dag: ${signoff.by ? signoff.by + " – " : ""}${signoff.time}`;
         signoffBox.classList.add("visible");
@@ -899,7 +899,7 @@
       };
       saveState();
       render();
-      showToast("Sjekkliste signert for i dag");
+      showToast("Sjekkliste kvittert for i dag");
     });
 
     emailBtn.addEventListener("click", () => {
@@ -919,14 +919,14 @@
 
       const bodyLines = [
         `Signerte sjekklister for ${todayKey} (${pendingList.length} stk):`,
-        `Kvittert/sendt tidspunkt: ${nowStr}`,
+        `Sendt inn: ${nowStr}`,
         ""
       ];
 
       pendingList.forEach(({ chk, total, doneCount, signoff }, idx) => {
         bodyLines.push(`${idx + 1}. ${chk.title}`);
         bodyLines.push(`   Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
-        bodyLines.push(`   Signert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
+        bodyLines.push(`   Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
         bodyLines.push("");
       });
 
@@ -945,7 +945,7 @@
         `&body=${encodeURIComponent(bodyLines.join("\n").trim())}`;
 
       window.location.href = mailtoUrl;
-      showToast(`Kvitterte og åpnet e-post med ${pendingList.length} sjekkliste(r)…`);
+      showToast(`Åpner e-post med ${pendingList.length} sjekkliste(r)…`);
     });
 
     loadState();
