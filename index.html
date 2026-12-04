@@ -98,18 +98,32 @@
       color: var(--success);
     }
 
+    .controls-row {
+      display: grid;
+      grid-template-columns: 225px 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .controls-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .dp-select,
     .search-input {
       width: 100%;
       min-height: 44px;
-      padding: 10px 14px;
-      font-size: 0.98rem;
+      padding: 10px 12px;
+      font-size: 0.95rem;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface);
       color: var(--text);
-      margin-bottom: 10px;
     }
 
+    .dp-select:focus,
     .search-input:focus {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
@@ -438,13 +452,26 @@
         </div>
         <div class="status-pill" id="sourceBadge">checklists.json</div>
       </div>
-      <input
-        type="search"
-        id="searchInput"
-        class="search-input"
-        placeholder="Søk i sjekklister (nummer, tittel eller dok.nr.)…"
-        autocomplete="off"
-      />
+      <div class="controls-row">
+        <select id="dpSelect" class="dp-select" aria-label="Velg dykkepost / DP">
+          <option value="">Alle sjekklister</option>
+          <option value="DP1">DP1 (10–19, 100–109)</option>
+          <option value="DP4">DP4 (40–49)</option>
+          <option value="DP6">DP6 (120–129)</option>
+          <option value="DP7 & DP8">DP7 &amp; DP8 (60–69)</option>
+          <option value="DP9">DP9 (130–139)</option>
+          <option value="DP10 våtklokke">DP10 våtklokke (30–39)</option>
+          <option value="DP12">DP12 (140–149)</option>
+          <option value="DP14">DP14 (150–159)</option>
+        </select>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="Søk i sjekklister (nummer, tittel eller dok.nr.)…"
+          autocomplete="off"
+        />
+      </div>
       <div class="preset-tabs" id="presetTabs" role="tablist" aria-label="Velg sjekkliste"></div>
     </header>
 
@@ -483,6 +510,20 @@
   <script>
     const MAIL_RECIPIENT = "dummy@hvl.no";
 
+    const DP_RANGES = {
+      "DP1": [
+        [10, 19],
+        [100, 109]
+      ],
+      "DP4": [[40, 49]],
+      "DP6": [[120, 129]],
+      "DP7 & DP8": [[60, 69]],
+      "DP9": [[130, 139]],
+      "DP10 våtklokke": [[30, 39]],
+      "DP12": [[140, 149]],
+      "DP14": [[150, 159]]
+    };
+
     const FALLBACK_CHECKLISTS = [
       {
         id: "chk-01",
@@ -518,12 +559,14 @@
 
     let checklists = [];
     let filteredChecklists = [];
+    let selectedDp = "";
     let activeId = null;
     let focusIndex = null;
     let state = { checked: {}, signoffs: {} };
     let lastSigner = "";
 
     const appHeader = document.getElementById("appHeader");
+    const dpSelect = document.getElementById("dpSelect");
     const searchInput = document.getElementById("searchInput");
     const presetTabs = document.getElementById("presetTabs");
     const countInfo = document.getElementById("countInfo");
@@ -547,6 +590,59 @@
       toastEl.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function extractLeadingNumber(chk) {
+      const m = String(chk?.title || "").trim().match(/^(\d+)/);
+      return m ? Number(m[1]) : null;
+    }
+
+    function isNumberInDp(num, dp) {
+      if (num === null || !Number.isFinite(num)) return false;
+      const ranges = DP_RANGES[dp] || [];
+      return ranges.some(([min, max]) => num >= min && num <= max);
+    }
+
+    function getChecklistDp(chk) {
+      if (chk && typeof chk.dp === "string" && chk.dp.trim() && Object.prototype.hasOwnProperty.call(DP_RANGES, chk.dp.trim())) {
+        return chk.dp.trim();
+      }
+      const num = extractLeadingNumber(chk);
+      if (num === null) return null;
+      for (const dp of Object.keys(DP_RANGES)) {
+        if (isNumberInDp(num, dp)) return dp;
+      }
+      return null;
+    }
+
+    function matchesSelectedDp(chk, dp) {
+      if (!dp) return true;
+      if (chk && typeof chk.dp === "string" && chk.dp.trim() === dp) return true;
+      const num = extractLeadingNumber(chk);
+      return isNumberInDp(num, dp);
+    }
+
+    function applyFilters(selectFirstMatch = false) {
+      const q = searchInput.value.trim().toLowerCase();
+
+      filteredChecklists = checklists.filter((chk) => {
+        if (!matchesSelectedDp(chk, selectedDp)) return false;
+        if (!q) return true;
+        return (
+          (chk.title && chk.title.toLowerCase().includes(q)) ||
+          (chk.docNumber && String(chk.docNumber).toLowerCase().includes(q)) ||
+          (chk.revised && chk.revised.toLowerCase().includes(q))
+        );
+      });
+
+      if (filteredChecklists.length > 0) {
+        if (selectFirstMatch || !filteredChecklists.some((c) => c.id === activeId)) {
+          activeId = filteredChecklists[0].id;
+          focusIndex = null;
+        }
+      } else {
+        activeId = null;
+      }
     }
 
     function getTodayKey(date = new Date()) {
@@ -608,7 +704,8 @@
       const sentCount = getSentTodayCount();
       emailBtn.disabled = pendingCount === 0;
       emailBtn.textContent = `Send e-post (${pendingCount})`;
-      countInfo.textContent = `${checklists.length} sjekklister • ${pendingCount} klar • ${sentCount} sendt inn i dag`;
+      const scopeLabel = selectedDp ? `${selectedDp} (${filteredChecklists.length})` : `${checklists.length} sjekklister`;
+      countInfo.textContent = `${scopeLabel} • ${pendingCount} klar • ${sentCount} sendt inn i dag`;
     }
 
     function loadState() {
@@ -681,13 +778,12 @@
         }
       }
 
-      filteredChecklists = [...checklists];
-      activeId = checklists[0]?.id || null;
+      applyFilters(true);
       render();
     }
 
     function getActiveChecklist() {
-      return checklists.find((c) => c.id === activeId) || checklists[0] || null;
+      return filteredChecklists.find((c) => c.id === activeId) || filteredChecklists[0] || null;
     }
 
     function getCheckedIndices(chk) {
@@ -736,12 +832,28 @@
     function renderActiveChecklist() {
       updateEmailButton();
       const chk = getActiveChecklist();
-      if (!chk) return;
+      if (!chk) {
+        checklistTitle.textContent = selectedDp
+          ? `Ingen sjekkliste funnet for ${selectedDp}`
+          : "Ingen sjekklister funnet";
+        checklistMeta.innerHTML = "";
+        progressText.textContent = "0 av 0 utført";
+        progressPct.textContent = "0 %";
+        progressFill.style.width = "0%";
+        progressFill.classList.remove("done");
+        signoffBtn.disabled = true;
+        signoffBox.textContent = "";
+        signoffBox.classList.remove("sent", "stale", "visible");
+        itemsList.innerHTML = "";
+        return;
+      }
 
       checklistTitle.textContent = chk.title;
       checklistMeta.innerHTML = "";
 
+      const chkDp = getChecklistDp(chk);
       const metaParts = [
+        chkDp ? `Plass: ${chkDp}` : null,
         chk.docNumber ? `Dok.nr. ${chk.docNumber}` : null,
         chk.version ? `Versjon ${chk.version}` : null,
         chk.revised ? `Revidert: ${chk.revised}` : null
@@ -848,23 +960,15 @@
         .replace(/"/g, "&quot;");
     }
 
+    dpSelect.addEventListener("change", () => {
+      selectedDp = dpSelect.value;
+      applyFilters(true);
+      render();
+    });
+
     searchInput.addEventListener("input", () => {
-      const q = searchInput.value.trim().toLowerCase();
-      if (!q) {
-        filteredChecklists = [...checklists];
-      } else {
-        filteredChecklists = checklists.filter((c) =>
-          (c.title && c.title.toLowerCase().includes(q)) ||
-          (c.docNumber && String(c.docNumber).toLowerCase().includes(q)) ||
-          (c.revised && c.revised.toLowerCase().includes(q))
-        );
-      }
-      if (filteredChecklists.length > 0 && !filteredChecklists.some((c) => c.id === activeId)) {
-        activeId = filteredChecklists[0].id;
-        focusIndex = null;
-      }
-      renderTabs();
-      if (filteredChecklists.length > 0) renderActiveChecklist();
+      applyFilters(false);
+      render();
     });
 
     resetBtn.addEventListener("click", () => {
@@ -924,8 +1028,9 @@
       ];
 
       pendingList.forEach(({ chk, total, doneCount, signoff }, idx) => {
+        const dpLabel = getChecklistDp(chk);
         bodyLines.push(`${idx + 1}. ${chk.title}`);
-        bodyLines.push(`   Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
+        bodyLines.push(`   ${dpLabel ? `Plass: ${dpLabel} | ` : ""}Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
         bodyLines.push(`   Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
         bodyLines.push("");
       });
