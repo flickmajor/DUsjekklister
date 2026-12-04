@@ -450,11 +450,11 @@
           <h1 class="brand-title">Sjekklister</h1>
           <div class="brand-sub" id="countInfo">Laster sjekklister…</div>
         </div>
-        <div class="status-pill" id="sourceBadge">checklists.json</div>
+        <div class="status-pill" id="sourceBadge">Checklists</div>
       </div>
       <div class="controls-row">
         <select id="dpSelect" class="dp-select" aria-label="Velg dykkepost / DP">
-          <option value="">Alle sjekklister</option>
+          <option value="">Standard sjekklister</option>
           <option value="DP1">DP1 (10–19, 100–109)</option>
           <option value="DP4">DP4 (40–49)</option>
           <option value="DP6">DP6 (120–129)</option>
@@ -800,7 +800,7 @@
         } catch (__) {}
       }
 
-      sourceBadge.textContent = mainLoadedOk ? "checklists.json" : "Bufret versjon";
+      sourceBadge.textContent = mainLoadedOk ? "Checklists" : "Bufret versjon";
       sourceBadge.classList.toggle("ready", mainLoadedOk);
 
       applyFilters(true);
