@@ -820,7 +820,6 @@
       const todayKey = getTodayKey();
       const sentToday = [];
       const readyToSend = [];
-      const inProgress = [];
 
       getAllChecklists().forEach((chk) => {
         const items = Array.isArray(chk.items) ? chk.items : [];
@@ -835,12 +834,10 @@
           } else {
             readyToSend.push({ chk, total, doneCount, signoff, dp });
           }
-        } else if (doneCount > 0) {
-          inProgress.push({ chk, total, doneCount, signoff, dp });
         }
       });
 
-      return { sentToday, readyToSend, inProgress };
+      return { sentToday, readyToSend };
     }
 
     function getPendingSignedToday() {
@@ -889,7 +886,7 @@
 
     function renderStatusModal() {
       const todayKey = getTodayKey();
-      const { sentToday, readyToSend, inProgress } = getTodayActivity();
+      const { sentToday, readyToSend } = getTodayActivity();
       statusModalTitle.textContent = `Status i dag (${todayKey})`;
 
       const sections = [];
@@ -936,27 +933,6 @@
         <div>
           <h3 class="summary-section-title">Klar til sending (${readyToSend.length})</h3>
           ${readyHtml}
-        </div>
-      `);
-
-      const progressHtml = inProgress.length
-        ? `<div class="summary-list">${inProgress
-            .map(({ chk, total, doneCount, dp }) => {
-              const place = dp ? `${escapeHtml(dp)} · ` : "";
-              return `
-                <button type="button" class="summary-item summary-item-btn" data-open-chk="${escapeHtml(chk.id)}">
-                  <div class="summary-item-title">${escapeHtml(chk.title)}</div>
-                  <div class="summary-item-sub">${place}${doneCount} av ${total} punkter krysset av (lagret lokalt)</div>
-                </button>
-              `;
-            })
-            .join("")}</div>`
-        : `<p class="summary-empty">Ingen påbegynte sjekklister med avkryssinger.</p>`;
-
-      sections.push(`
-        <div>
-          <h3 class="summary-section-title">Påbegynt / lagret lokalt (${inProgress.length})</h3>
-          ${progressHtml}
         </div>
       `);
 
@@ -1361,4 +1337,3 @@
   </script>
 </body>
 </html>
-```[cite: 1]
