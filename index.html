@@ -495,7 +495,15 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
+    }
+
+    .summary-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
     }
 
     .summary-section-title {
@@ -504,7 +512,26 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
       color: var(--text-muted);
-      margin: 0 0 8px 0;
+      margin: 0;
+    }
+
+    .copy-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
     }
 
     .summary-list {
@@ -747,6 +774,28 @@
       showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
     }
 
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
     function extractLeadingNumber(chk) {
       const m = String(chk?.title || "").trim().match(/^(\d+)/);
       return m ? Number(m[1]) : null;
@@ -840,6 +889,27 @@
       return { sentToday, readyToSend };
     }
 
+    function buildSummaryText(list, todayKey, headerLabel, timeLabel) {
+      const lines = [
+        `${headerLabel} for ${todayKey} (${list.length} stk):`,
+        timeLabel,
+        ""
+      ];
+
+      list.forEach(({ chk, total, doneCount, signoff }, idx) => {
+        const dpLabel = getChecklistDp(chk);
+        lines.push(`${idx + 1}. ${chk.title}`);
+        lines.push(`   ${dpLabel ? `Plass: ${dpLabel} | ` : ""}Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
+        lines.push(`   Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
+        if (signoff.sentTime) {
+          lines.push(`   Sendt: ${signoff.sentTime}`);
+        }
+        lines.push("");
+      });
+
+      return lines.join("\n").trim();
+    }
+
     function getPendingSignedToday() {
       return getTodayActivity().readyToSend;
     }
@@ -891,29 +961,6 @@
 
       const sections = [];
 
-      const sentHtml = sentToday.length
-        ? `<div class="summary-list">${sentToday
-            .map(({ chk, total, doneCount, signoff, dp }) => {
-              const who = signoff?.by ? ` · ${escapeHtml(signoff.by)}` : "";
-              const when = signoff?.sentTime || signoff?.time || "";
-              const place = dp ? `${escapeHtml(dp)} · ` : "";
-              return `
-                <div class="summary-item">
-                  <div class="summary-item-title">${escapeHtml(chk.title)}</div>
-                  <div class="summary-item-sub">${place}${doneCount}/${total} utført · Sendt ${escapeHtml(when)}${who}</div>
-                </div>
-              `;
-            })
-            .join("")}</div>`
-        : `<p class="summary-empty">Ingen sjekklister er sendt inn i dag.</p>`;
-
-      sections.push(`
-        <div>
-          <h3 class="summary-section-title">Sendt inn i dag (${sentToday.length})</h3>
-          ${sentHtml}
-        </div>
-      `);
-
       const readyHtml = readyToSend.length
         ? `<div class="summary-list">${readyToSend
             .map(({ chk, total, doneCount, signoff, dp }) => {
@@ -931,8 +978,36 @@
 
       sections.push(`
         <div>
-          <h3 class="summary-section-title">Klar til sending (${readyToSend.length})</h3>
+          <div class="summary-section-head">
+            <h3 class="summary-section-title">Klar til sending (${readyToSend.length})</h3>
+          </div>
           ${readyHtml}
+        </div>
+      `);
+
+      const sentHtml = sentToday.length
+        ? `<div class="summary-list">${sentToday
+            .map(({ chk, total, doneCount, signoff, dp }) => {
+              const who = signoff?.by ? ` · ${escapeHtml(signoff.by)}` : "";
+              const when = signoff?.sentTime || signoff?.time || "";
+              const place = dp ? `${escapeHtml(dp)} · ` : "";
+              return `
+                <div class="summary-item">
+                  <div class="summary-item-title">${escapeHtml(chk.title)}</div>
+                  <div class="summary-item-sub">${place}${doneCount}/${total} utført · Sendt ${escapeHtml(when)}${who}</div>
+                </div>
+              `;
+            })
+            .join("")}</div>`
+        : `<p class="summary-empty">Ingen sjekklister er sendt tidligere i dag.</p>`;
+
+      sections.push(`
+        <div>
+          <div class="summary-section-head">
+            <h3 class="summary-section-title">Sendt tidligere i dag (${sentToday.length})</h3>
+            ${sentToday.length ? `<button type="button" class="copy-btn" id="copySentTodayBtn">Kopier tekst</button>` : ""}
+          </div>
+          ${sentHtml}
         </div>
       `);
 
@@ -945,6 +1020,29 @@
           focusChecklistById(id);
         });
       });
+
+      const copySentBtn = document.getElementById("copySentTodayBtn");
+      if (copySentBtn) {
+        copySentBtn.addEventListener("click", async () => {
+          const nowStr = new Date().toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
+          const text = buildSummaryText(
+            sentToday,
+            todayKey,
+            "Signerte sjekklister (sendt tidligere i dag)",
+            `Kopiert: ${nowStr}`
+          );
+          const ok = await copyTextToClipboard(text);
+          if (ok) {
+            copySentBtn.textContent = "Kopiert!";
+            showToast("Kopiert til utklippstavle");
+            setTimeout(() => {
+              if (copySentBtn) copySentBtn.textContent = "Kopier tekst";
+            }, 1800);
+          } else {
+            showToast("Kunne ikke kopiere automatisk");
+          }
+        });
+      }
     }
 
     function openModal() {
@@ -1300,19 +1398,12 @@
           ? `Signert sjekkliste (${todayKey}): ${pendingList[0].chk.title}`
           : `Signerte sjekklister (${todayKey}) – ${pendingList.length} stk`;
 
-      const bodyLines = [
-        `Signerte sjekklister for ${todayKey} (${pendingList.length} stk):`,
-        `Sendt inn: ${nowStr}`,
-        ""
-      ];
-
-      pendingList.forEach(({ chk, total, doneCount, signoff }, idx) => {
-        const dpLabel = getChecklistDp(chk);
-        bodyLines.push(`${idx + 1}. ${chk.title}`);
-        bodyLines.push(`   ${dpLabel ? `Plass: ${dpLabel} | ` : ""}Dok.nr.: ${chk.docNumber || "-"} | Versjon: ${chk.version || "-"} | Status: ${doneCount}/${total} utført`);
-        bodyLines.push(`   Kvittert av: ${signoff.by || "(ikke oppgitt)"} – ${signoff.time}`);
-        bodyLines.push("");
-      });
+      const bodyText = buildSummaryText(
+        pendingList,
+        todayKey,
+        "Signerte sjekklister",
+        `Sendt inn: ${nowStr}`
+      );
 
       pendingList.forEach(({ chk }) => {
         if (state.signoffs[chk.id]) {
@@ -1326,7 +1417,7 @@
       const mailtoUrl =
         `mailto:${encodeURIComponent(MAIL_RECIPIENT)}` +
         `?subject=${encodeURIComponent(subject)}` +
-        `&body=${encodeURIComponent(bodyLines.join("\n").trim())}`;
+        `&body=${encodeURIComponent(bodyText)}`;
 
       window.location.href = mailtoUrl;
       showToast(`Åpner e-post med ${pendingList.length} sjekkliste(r)…`);
